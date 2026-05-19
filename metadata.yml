@@ -1,0 +1,16 @@
+---
+:id: 377518586
+:submitters:
+- :name: Jiahan Zhang
+  :email: jiahan.zhang@duke.edu
+- :name: Xiaoyu Chen
+  :email: xiaoyu.chen2@duke.edu
+- :name: Ningjing Zhang
+  :email: ningjing.zhang@duke.edu
+:created_at: !ruby/object:ActiveSupport::TimeWithZone
+  utc: 2025-12-11 22:07:42.907178000 Z
+  zone: !ruby/object:ActiveSupport::TimeZone
+    name: America/Los_Angeles
+  time: 2025-12-11 14:07:42.907178000 Z
+:status: processed
+:score: 5.0

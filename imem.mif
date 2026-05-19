@@ -1,0 +1,123 @@
+WIDTH=32;
+DEPTH=4096;
+ADDRESS_RADIX=HEX;
+DATA_RADIX=HEX;
+
+CONTENT BEGIN
+    -- Initialize: load MMIO base address (0xFFFF0000) into $s0
+    0000 : 3C10FFFF;    -- lui $s0, 0xFFFF
+    
+    -- Initialize ball position (320, 240)
+    0001 : 20080140;    -- addi $t0, $zero, 320
+    0002 : AE080000;    -- sw $t0, 0x0000($s0)  ; ball_x = 320
+    0003 : 200800F0;    -- addi $t0, $zero, 240
+    0004 : AE080004;    -- sw $t0, 0x0004($s0)  ; ball_y = 240
+    
+    -- Initialize paddle positions (200)
+    0005 : 200800C8;    -- addi $t0, $zero, 200
+    0006 : AE080008;    -- sw $t0, 0x0008($s0)  ; paddle_left_y = 200
+    0007 : AE08000C;    -- sw $t0, 0x000C($s0)  ; paddle_right_y = 200
+    
+    -- Initialize ball velocity
+    0008 : 20090002;    -- addi $t1, $zero, 2   ; ball_dx = 2
+    0009 : 200A0002;    -- addi $t2, $zero, 2   ; ball_dy = 2
+    
+    -- GAME LOOP START (address 0x000A)
+    000A : 8E0B0104;    -- lw $t3, 0x0104($s0)  ; Read key_status
+    000B : 11600015;    -- beq $t3, $zero, update_ball ; If no key, jump to ball update
+    
+    -- Read key data
+    000C : 8E0C0100;    -- lw $t4, 0x0100($s0)  ; Read key_data
+    
+    -- Clear key status (write 1)
+    000D : 200D0001;    -- addi $t5, $zero, 1
+    000E : AE0D0104;    -- sw $t5, 0x0104($s0)  ; Clear key_status
+    
+    -- Check W key (0x1D)
+    000F : 200E001D;    -- addi $t6, $zero, 0x1D
+    0010 : 158E0003;    -- bne $t4, $t6, check_s
+    0011 : 8E080008;    -- lw $t0, 0x0008($s0)  ; Load paddle_left_y
+    0012 : 2108FFF6;    -- addi $t0, $t0, -10   ; Move up
+    0013 : AE080008;    -- sw $t0, 0x0008($s0)  ; Save paddle_left_y
+    0014 : 0800000A;    -- j game_loop
+    
+    -- check_s: Check S key (0x1B)
+    0015 : 200E001B;    -- addi $t6, $zero, 0x1B
+    0016 : 158E0003;    -- bne $t4, $t6, check_up
+    0017 : 8E080008;    -- lw $t0, 0x0008($s0)
+    0018 : 2108000A;    -- addi $t0, $t0, 10    ; Move down
+    0019 : AE080008;    -- sw $t0, 0x0008($s0)
+    001A : 0800000A;    -- j game_loop
+    
+    -- check_up: Check Up arrow (0x75)
+    001B : 200E0075;    -- addi $t6, $zero, 0x75
+    001C : 158E0003;    -- bne $t4, $t6, check_down
+    001D : 8E08000C;    -- lw $t0, 0x000C($s0)  ; Load paddle_right_y
+    001E : 2108FFF6;    -- addi $t0, $t0, -10
+    001F : AE08000C;    -- sw $t0, 0x000C($s0)
+    0020 : 0800000A;    -- j game_loop
+    
+    -- check_down: Check Down arrow (0x72)
+    0021 : 200E0072;    -- addi $t6, $zero, 0x72
+    0022 : 158E0001;    -- bne $t4, $t6, update_ball
+    0023 : 8E08000C;    -- lw $t0, 0x000C($s0)
+    0024 : 2108000A;    -- addi $t0, $t0, 10
+    0025 : AE08000C;    -- sw $t0, 0x000C($s0)
+    
+    -- UPDATE BALL (address 0x0026)
+    0026 : 8E080000;    -- lw $t0, 0x0000($s0)  ; Load ball_x
+    0027 : 01094020;    -- add $t0, $t0, $t1    ; ball_x += ball_dx
+    0028 : AE080000;    -- sw $t0, 0x0000($s0)  ; Save ball_x
+    
+    0029 : 8E0F0004;    -- lw $t7, 0x0004($s0)  ; Load ball_y
+    002A : 01EA7820;    -- add $t7, $t7, $t2    ; ball_y += ball_dy
+    002B : AE0F0004;    -- sw $t7, 0x0004($s0)  ; Save ball_y
+    
+    -- Check top wall collision (y <= 0)
+    002C : 19E00002;    -- blez $t7, bounce_top
+    002D : 08000032;    -- j check_bottom
+    
+    -- bounce_top:
+    002E : AE000004;    -- sw $zero, 0x0004($s0) ; ball_y = 0
+    002F : 00000000;    -- nop
+    0030 : 014A5022;    -- sub $t2, $t2, $t2    ; temp = 0
+    0031 : 014A5022;    -- sub $t2, $t2, $t2    ; ball_dy = -ball_dy (simplified)
+    
+    -- check_bottom: Check bottom wall (y >= 472)
+    0032 : 200D01D8;    -- addi $t5, $zero, 472
+    0033 : 01AF082A;    -- slt $at, $t5, $t7    ; If 472 < ball_y
+    0034 : 10200003;    -- beq $at, $zero, check_left_wall
+    0035 : 200F01D8;    -- addi $t7, $zero, 472  ; ball_y = 472
+    0036 : AE0F0004;    -- sw $t7, 0x0004($s0)
+    0037 : 014A5022;    -- sub $t2, $t2, $t2    ; ball_dy = -ball_dy (simplified)
+    
+    -- check_left_wall: Check if ball_x <= 0
+    0038 : 19000004;    -- blez $t0, reset_ball_right
+    0039 : 200D0278;    -- addi $t5, $zero, 632  ; Check right wall
+    003A : 01A8082A;    -- slt $at, $t5, $t0
+    003B : 10200001;    -- beq $at, $zero, delay_loop
+    003C : 08000040;    -- j reset_ball_left
+    
+    -- reset_ball_right: (ball went left)
+    003D : 20080140;    -- addi $t0, $zero, 320
+    003E : 200F00F0;    -- addi $t7, $zero, 240
+    003F : 08000042;    -- j write_back
+    
+    -- reset_ball_left: (ball went right)
+    0040 : 20080140;    -- addi $t0, $zero, 320
+    0041 : 200F00F0;    -- addi $t7, $zero, 240
+    
+    -- write_back:
+    0042 : AE080000;    -- sw $t0, 0x0000($s0)
+    0043 : AE0F0004;    -- sw $t7, 0x0004($s0)
+    
+    -- delay_loop: Small delay
+    0044 : 200D03E8;    -- addi $t5, $zero, 1000
+    0045 : 21ADFFF;    -- addi $t5, $t5, -1
+    0046 : 15A0FFFF;    -- bne $t5, $zero, -1   ; Loop
+    
+    -- Jump back to game loop
+    0047 : 0800000A;    -- j game_loop
+    
+    [0048..0FFF] : 00000000;
+END;
